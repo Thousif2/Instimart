@@ -4,3 +4,7 @@ gunicorn
 psycopg2-binary
 Werkzeug
 python-dotenv
+XlsxWriter
+fpdf
+numpy
+pandas
