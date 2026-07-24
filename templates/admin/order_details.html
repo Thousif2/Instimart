@@ -1,0 +1,122 @@
+{% extends "admin/base.html" %}
+
+{% block title %}Order Details - Admin{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>Order #{{ order.id }} - Details</h2>
+        <a href="{{ url_for('admin_orders') }}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left"></i> Back to Orders
+        </a>
+    </div>
+
+    <!-- Order Information -->
+    <div class="card mb-4">
+        <div class="card-header bg-primary text-white">
+            <h5>Order Information</h5>
+        </div>
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-6">
+                    <p><strong>Order ID:</strong> {{ order.id }}</p>
+                    <p><strong>Date Created:</strong> {{ order.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</p>
+                    <p><strong>Status:</strong>
+                        <span
+                            class="badge {% if order.status == 'completed' %}bg-success{% elif order.status == 'processing' %}bg-info{% elif order.status == 'pending' %}bg-warning{% else %}bg-danger{% endif %}">
+                            {{ order.status|upper }}
+                        </span>
+                    </p>
+                </div>
+                <div class="col-md-6">
+                    <p><strong>Customer:</strong> {{ order.customer_name }}</p>
+                    <p><strong>Total Amount:</strong> <strong>₹{{ "%.2f"|format(order.total_amount) }}</strong></p>
+                    <p><strong>Payment Method:</strong> {{ order.payment_method }}</p>
+                </div>
+            </div>
+            <div class="row mt-3">
+                <div class="col-12">
+                    <p><strong>Shipping Address:</strong> {{ order.shipping_address }}</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Order Items -->
+    <div class="card mb-4">
+        <div class="card-header bg-primary text-white">
+            <h5>Order Items</h5>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>Product Name</th>
+                            <th>Description</th>
+                            <th>Vendor</th>
+                            <th>Quantity</th>
+                            <th>Price per Unit</th>
+                            <th>Subtotal</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in order_items %}
+                        <tr>
+                            <td>{{ item.product_name }}</td>
+                            <td>{{ item.product_description[:50] }}...</td>
+                            <td>{{ item.vendor_name }}</td>
+                            <td>{{ item.quantity }}</td>
+                            <td>₹{{ "%.2f"|format(item.price) }}</td>
+                            <td><strong>₹{{ "%.2f"|format(item.price * item.quantity) }}</strong></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <th colspan="5" class="text-right">Total:</th>
+                            <th><strong>₹{{ "%.2f"|format(order.total_amount) }}</strong></th>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Update Status Section -->
+    <div class="card mb-4">
+        <div class="card-header bg-primary text-white">
+            <h5>Update Order Status</h5>
+        </div>
+        <div class="card-body">
+            <form action="{{ url_for('admin_update_order', order_id=order.id) }}" method="POST">
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label for="status" class="form-label">Select New Status</label>
+                            <select class="form-select" id="status" name="status" required>
+                                <option value="pending" {% if order.status=='pending' %}selected{% endif %}>Pending
+                                </option>
+                                <option value="processing" {% if order.status=='processing' %}selected{% endif %}>
+                                    Processing</option>
+                                <option value="completed" {% if order.status=='completed' %}selected{% endif %}>
+                                    Completed</option>
+                                <option value="cancelled" {% if order.status=='cancelled' %}selected{% endif %}>
+                                    Cancelled</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="mt-3">
+                    <button type="submit" class="btn btn-success">
+                        <i class="fas fa-save"></i> Update Status
+                    </button>
+                    <a href="{{ url_for('admin_orders') }}" class="btn btn-secondary">
+                        <i class="fas fa-times"></i> Cancel
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

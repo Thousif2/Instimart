@@ -1,0 +1,206 @@
+{% extends "admin/base.html" %}
+
+{% block title %}Admin - Users Management{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div
+        class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+        <h1 class="h2">User Management</h1>
+        <div class="btn-toolbar mb-2 mb-md-0">
+            <div class="btn-group me-2">
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal"
+                    data-bs-target="#addUserModal">
+                    <i class="fas fa-plus"></i> Add User
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filters -->
+    <div class="row mb-3">
+        <div class="col-md-4">
+            <form class="d-flex">
+                <input class="form-control me-2" type="search" name="search" placeholder="Search users..."
+                    value="{{ request.args.get('search', '') }}">
+                <button class="btn btn-outline-primary" type="submit">Search</button>
+            </form>
+        </div>
+        <div class="col-md-4">
+            <select class="form-select" name="role" onchange="this.form.submit()">
+                <option value="">All Roles</option>
+                <option value="admin" {% if request.args.get('role')=='admin' %}selected{% endif %}>Admin</option>
+                <option value="vendor" {% if request.args.get('role')=='vendor' %}selected{% endif %}>Vendor</option>
+                <option value="customer" {% if request.args.get('role')=='customer' %}selected{% endif %}>Customer
+                </option>
+            </select>
+        </div>
+    </div>
+
+    <!-- Users Table -->
+    <div class="table-responsive">
+        <table class="table table-striped table-hover">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Username</th>
+                    <th>Email</th>
+                    <th>Role</th>
+                    <th>Created At</th>
+                    <th>Last Login</th>
+                    <th>Total Orders</th>
+                    <th>Total Spent</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for user in users %}
+                <tr>
+                    <td>{{ user.id }}</td>
+                    <td>{{ user.username }}</td>
+                    <td>{{ user.email }}</td>
+                    <td>
+                        <span
+                            class="badge bg-{{ 'primary' if user.role == 'admin' else 'success' if user.role == 'vendor' else 'info' }}">
+                            {{ user.role }}
+                        </span>
+                    </td>
+                    <td>{{ user.created_at.strftime('%Y-%m-%d') }}</td>
+                    <td>{{ user.last_login.strftime('%Y-%m-%d %H:%M') if user.last_login else 'Never' }}</td>
+                    <td>{{ user.total_orders }}</td>
+                    <td>₹{{ "%.2f"|format(user.total_spent) }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Pagination -->
+    {% if total_pages > 1 %}
+    <nav aria-label="Page navigation" class="mt-4">
+        <ul class="pagination justify-content-center">
+            <li class="page-item {% if page == 1 %}disabled{% endif %}">
+                <a class="page-link"
+                    href="{{ url_for('admin_users', page=page-1, role=request.args.get('role'), search=request.args.get('search')) }}"
+                    tabindex="-1">Previous</a>
+            </li>
+            {% for p in range(1, total_pages + 1) %}
+            <li class="page-item {% if p == page %}active{% endif %}">
+                <a class="page-link"
+                    href="{{ url_for('admin_users', page=p, role=request.args.get('role'), search=request.args.get('search')) }}">{{
+                    p }}</a>
+            </li>
+            {% endfor %}
+            <li class="page-item {% if page == total_pages %}disabled{% endif %}">
+                <a class="page-link"
+                    href="{{ url_for('admin_users', page=page+1, role=request.args.get('role'), search=request.args.get('search')) }}">Next</a>
+            </li>
+        </ul>
+    </nav>
+    {% endif %}
+</div>
+
+<!-- Add User Modal -->
+<div class="modal fade" id="addUserModal" tabindex="-1" aria-labelledby="addUserModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="addUserModalLabel">Add New User</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form action="{{ url_for('admin_add_user') }}" method="POST">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="username" class="form-label">Username</label>
+                        <input type="text" class="form-control" id="username" name="username" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="email" class="form-label">Email</label>
+                        <input type="email" class="form-control" id="email" name="email" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="password" class="form-label">Password</label>
+                        <input type="password" class="form-control" id="password" name="password" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="role" class="form-label">Role</label>
+                        <select class="form-select" id="role" name="role" required>
+                            <option value="customer">Customer</option>
+                            <option value="vendor">Vendor</option>
+                            <option value="admin">Admin</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="submit" class="btn btn-primary">Add User</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function viewUser(userId) {
+        fetch(`/admin/users/${userId}`)
+            .then(response => response.json())
+            .then(data => {
+                const detailsHtml = `
+                <div class="row">
+                    <div class="col-md-6">
+                        <p><strong>Name:</strong> ${data.username}</p>    
+                        <p><strong>Email:</strong> ${data.email}</p>
+                        <p><strong>Role:</strong> ${data.role}</p>
+                        <p><strong>Join Date:</strong> ${data.created_at}</p>
+                    </div>
+                    <div class="col-md-6">
+                        <p><strong>Last Login:</strong> ${data.last_login || 'Never'}</p>
+                        <p><strong>Status:</strong> ${data.is_active ? 'Active' : 'Inactive'}</p>
+                        <p><strong>Total Orders:</strong> ${data.total_orders}</p>
+                        <p><strong>Total Spent:</strong> ₹${data.total_spent.toFixed(2)}</p>
+                    </div>
+                </div>
+            `;
+                document.getElementById('userDetails').innerHTML = detailsHtml;
+                new bootstrap.Modal(document.getElementById('viewUserModal')).show();
+            })
+            .catch(error => console.error('Error:', error));
+    }
+
+    function editUser(userId) {
+        fetch(`/admin/users/${userId}`)
+            .then(response => response.json())
+            .then(data => {
+                document.getElementById('editUserId').value = userId;
+                document.getElementById('editName').value = data.username;
+                document.getElementById('editEmail').value = data.email;
+                document.getElementById('editRole').value = data.role;
+
+                document.getElementById('editUserForm').action = `/admin/users/${userId}/edit`;
+                new bootstrap.Modal(document.getElementById('editUserModal')).show();
+            })
+            .catch(error => console.error('Error:', error));
+    }
+
+    function toggleUserStatus(userId, newStatus) {
+        if (confirm(`Are you sure you want to ${newStatus ? 'activate' : 'deactivate'} this user?`)) {
+            fetch(`/admin/users/${userId}/toggle-status`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ is_active: newStatus })
+            })
+                .then(response => {
+                    if (response.ok) {
+                        window.location.reload();
+                    } else {
+                        alert('Failed to update user status');
+                    }
+                })
+                .catch(error => console.error('Error:', error));
+        }
+    }
+</script>
+{% endblock %}
