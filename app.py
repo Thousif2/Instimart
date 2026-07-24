@@ -1918,134 +1918,65 @@ def admin_reports():
     cur = conn.cursor(cursor_factory=DictCursor)
     
     try:
-        # Support both 'type' and 'report_type' params from different forms
         report_type = request.args.get('type') or request.args.get('report_type') or 'sales'
         format_type = request.args.get('format')
+        
+        # Unified parameters capture for both HTML and PDF
+        start_date = request.args.get('start_date') or request.args.get('date_from')
+        end_date = request.args.get('end_date') or request.args.get('date_to')
 
-        # If a format is provided, treat this as a generation request and return PDF
-        if format_type:
-            # Only PDF is supported now
-            try:
-                if report_type == 'sales':
-                    date_from = request.args.get('date_from')
-                    date_to = request.args.get('date_to')
-                    if not date_from or not date_to:
-                        # fallback to last 12 months
-                        cur.execute("SELECT NOW() - INTERVAL '12 months' as start_date, NOW() as end_date")
-                        dr = cur.fetchone()
-                        date_from = date_from or dr['start_date']
-                        date_to = date_to or dr['end_date']
-
-                    cur.execute('''
-                        SELECT o.id,
-                               o.created_at,
-                               u.username AS customer_name,
-                               p.name AS product_name,
-                               oi.quantity,
-                               oi.price,
-                               (oi.quantity * oi.price) AS item_total
-                        FROM orders o
-                        JOIN users u ON o.user_id = u.id
-                        JOIN order_items oi ON oi.order_id = o.id
-                        JOIN products p ON p.id = oi.product_id
-                        WHERE o.created_at BETWEEN %s AND %s
-                        ORDER BY o.created_at DESC
-                    ''', (date_from, date_to))
-                    rows = cur.fetchall()
-                    title = f"Sales Report ({date_from} to {date_to})"
-
-                elif report_type == 'inventory':
-                    category = request.args.get('category')
-                    if category:
-                        cur.execute('''
-                            SELECT p.id, p.name, p.category, p.quantity, u.username as vendor_name
-                            FROM products p
-                            JOIN users u ON p.vendor_id = u.id
-                            WHERE p.category = %s
-                            ORDER BY p.quantity ASC
-                        ''', (category,))
-                    else:
-                        cur.execute('''
-                            SELECT p.id, p.name, p.category, p.quantity, u.username as vendor_name
-                            FROM products p
-                            JOIN users u ON p.vendor_id = u.id
-                            ORDER BY p.quantity ASC
-                        ''')
-                    rows = cur.fetchall()
-                    title = "Inventory Report"
-
-                else:  # customers
-                    date_from = request.args.get('date_from')
-                    date_to = request.args.get('date_to')
-                    cur.execute('''
-                        SELECT u.id, u.username, u.email, COUNT(DISTINCT o.id) as total_orders, COALESCE(SUM(o.total_amount),0) as total_spent
-                        FROM users u
-                        LEFT JOIN orders o ON u.id = o.user_id
-                        WHERE u.role = 'customer' AND (o.created_at BETWEEN %s AND %s OR o.created_at IS NULL)
-                        GROUP BY u.id
-                        ORDER BY total_spent DESC
-                    ''', (date_from, date_to))
-                    rows = cur.fetchall()
-                    title = f"Customer Report ({date_from} to {date_to})"
-
-                # Build PDF
-                pdf = FPDF()
-                pdf.add_page()
-                pdf.set_font("Arial", size=12)
-                pdf.cell(0, 10, txt=title, ln=True, align='C')
-                pdf.ln(5)
-
-                # Add table-like output
-                if rows:
-                    for row in rows:
-                        line = ' | '.join([f"{k}: {v}" for k, v in row.items()])
-                        pdf.multi_cell(0, 8, txt=line)
-                        pdf.ln(1)
-                else:
-                    pdf.cell(0, 8, txt='No data available for selected parameters.', ln=True)
-
-                pdf_bytes = pdf.output(dest='S').encode('latin-1')
-                output = io.BytesIO(pdf_bytes)
-                output.seek(0)
-                filename = f"{report_type}_report.pdf"
-                return send_file(
-                    output,
-                    mimetype='application/pdf',
-                    as_attachment=True,
-                    download_name=filename
-                )
-            except Exception as e:
-                flash(f'Error generating report: {str(e)}', 'error')
-                return redirect(url_for('admin_reports'))
-
-        # Otherwise render reports page
+        # Fetch data based on report type
         if report_type == 'sales':
-            cur.execute('''
-                SELECT DATE_TRUNC('month', o.created_at) as month,
-                       COUNT(DISTINCT o.id) as total_orders,
-                       COUNT(DISTINCT o.user_id) as unique_customers,
-                       COALESCE(SUM(o.total_amount), 0) as total_revenue
-                FROM orders o
-                WHERE o.created_at >= NOW() - INTERVAL '12 months'
-                GROUP BY month
-                ORDER BY month DESC
-            ''')
-            data = cur.fetchall()
+            if start_date and end_date:
+                cur.execute('''
+                    SELECT DATE(o.created_at) as order_date,
+                           COUNT(DISTINCT o.id) as total_orders,
+                           COUNT(DISTINCT o.user_id) as unique_customers,
+                           COALESCE(SUM(o.total_amount), 0) as total_revenue
+                    FROM orders o
+                    WHERE DATE(o.created_at) BETWEEN %s AND %s
+                    GROUP BY order_date
+                    ORDER BY order_date DESC
+                ''', (start_date, end_date))
+                title = f"Sales Report ({start_date} to {end_date})"
+            else:
+                cur.execute('''
+                    SELECT DATE(o.created_at) as order_date,
+                           COUNT(DISTINCT o.id) as total_orders,
+                           COUNT(DISTINCT o.user_id) as unique_customers,
+                           COALESCE(SUM(o.total_amount), 0) as total_revenue
+                    FROM orders o
+                    WHERE o.created_at >= NOW() - INTERVAL '30 days'
+                    GROUP BY order_date
+                    ORDER BY order_date DESC
+                ''')
+                title = "Sales Report (Last 30 Days)"
+            rows = cur.fetchall()
+
         elif report_type == 'inventory':
+            category = request.args.get('category')
+            if category:
+                cur.execute('''
+                    SELECT p.id, p.name, p.category, p.quantity, u.username as vendor_name
+                    FROM products p
+                    JOIN users u ON p.vendor_id = u.id
+                    WHERE p.category = %s
+                    ORDER BY p.quantity ASC
+                ''', (category,))
+            else:
+                cur.execute('''
+                    SELECT p.id, p.name, p.category, p.quantity, u.username as vendor_name
+                    FROM products p
+                    JOIN users u ON p.vendor_id = u.id
+                    ORDER BY p.quantity ASC
+                ''')
+            rows = cur.fetchall()
+            title = "Inventory Report"
+
+        else:  # customers
             cur.execute('''
-                SELECT p.category,
-                       COUNT(DISTINCT p.id) as total_products,
-                       SUM(p.quantity) as total_stock,
-                       COUNT(DISTINCT p.vendor_id) as total_vendors
-                FROM products p
-                GROUP BY p.category
-                ORDER BY total_products DESC
-            ''')
-            data = cur.fetchall()
-        else:
-            cur.execute('''
-                SELECT u.*,
-                       COUNT(DISTINCT o.id) as total_orders,
+                SELECT u.id, u.username, u.email, 
+                       COUNT(DISTINCT o.id) as total_orders, 
                        COALESCE(SUM(o.total_amount), 0) as total_spent
                 FROM users u
                 LEFT JOIN orders o ON u.id = o.user_id
@@ -2053,15 +1984,47 @@ def admin_reports():
                 GROUP BY u.id
                 ORDER BY total_spent DESC
             ''')
-            data = cur.fetchall()
+            rows = cur.fetchall()
+            title = "Customer Report"
 
+        # If format is PDF, generate and return the file using the fetched rows
+        if format_type:
+            pdf = FPDF()
+            pdf.add_page()
+            pdf.set_font("Arial", size=12)
+            pdf.cell(0, 10, txt=title, ln=True, align='C')
+            pdf.ln(5)
+
+            if rows:
+                for row in rows:
+                    line = ' | '.join([f"{k}: {v}" for k, v in row.items()])
+                    pdf.multi_cell(0, 8, txt=line)
+                    pdf.ln(1)
+            else:
+                pdf.cell(0, 8, txt='No data available for selected parameters.', ln=True)
+
+            pdf_bytes = pdf.output(dest='S').encode('latin-1')
+            output = io.BytesIO(pdf_bytes)
+            output.seek(0)
+            filename = f"{report_type}_report.pdf"
+            return send_file(
+                output,
+                mimetype='application/pdf',
+                as_attachment=True,
+                download_name=filename
+            )
+
+        # Otherwise render reports HTML page
         return render_template('admin/reports.html',
-                             report_type=report_type,
-                             data=data)
+                               report_type=report_type,
+                               data=rows)
+    except Exception as e:
+        flash(f'Error generating report: {str(e)}', 'error')
+        return redirect(url_for('admin_reports'))
     finally:
         cur.close()
         conn.close()
-
+        
 @app.route('/admin/add_user', methods=['POST'])
 @login_required
 @role_required(['admin'])

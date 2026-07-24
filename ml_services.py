@@ -1,5 +1,3 @@
-import numpy as np
-import pandas as pd
 from datetime import datetime, timedelta
 import psycopg2
 from psycopg2.extras import DictCursor
@@ -46,7 +44,7 @@ def get_predictive_stock_alerts(conn, vendor_id, forecast_days=5, lookback_days=
             days_remaining = 999.0  # Infinite if no recent sales
 
         # Flag if stock will deplete within forecast window or if stock is already 0
-        if days_remaining <= forecast_days or current_stock == 0:
+        if days_remaining <= forecast_days or current_stock == 0 or current_stock <= (total_sold * 0.2):
             alerts.append({
                 'product_id': row['product_id'],
                 'name': row['product_name'],
