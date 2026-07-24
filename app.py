@@ -187,7 +187,8 @@ def login():
                     conn.close()
                     return redirect(url_for('login'))
             except Exception as e:
-                conn.rollback()
+                if conn and not conn.closed:
+                    conn.rollback()
                 print(f"Error during admin login: {e}")  # Debug log
                 flash('An error occurred during login. Please try again.', 'error')
                 cur.close()
@@ -213,7 +214,8 @@ def login():
                     ''', (datetime.now(timezone.utc), user['id']))
                     conn.commit()
                 except Exception as e:
-                    conn.rollback()
+                    if conn and not conn.closed:
+                        conn.rollback()
                     print(f"Error updating last login time: {e}")  # Log the error but continue
                 
                 cur.close()
@@ -234,7 +236,8 @@ def login():
                 return redirect(url_for('login'))
                 
         except Exception as e:
-            conn.rollback()
+            if conn and not conn.closed:
+                conn.rollback()
             print(f"Login error: {e}")  # Log the error
             flash('An error occurred during login. Please try again.', 'error')
             cur.close()
@@ -2024,7 +2027,7 @@ def admin_reports():
     finally:
         cur.close()
         conn.close()
-        
+
 @app.route('/admin/add_user', methods=['POST'])
 @login_required
 @role_required(['admin'])

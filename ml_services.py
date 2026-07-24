@@ -34,8 +34,6 @@ def get_predictive_stock_alerts(conn, vendor_id, forecast_days=5, lookback_days=
         current_stock = row['current_stock']
         total_sold = float(row['total_units_sold'])
 
-        # --- ADD THESE DEBUG PRINTS ---
-        print(f"DEBUG PRODUCT: {row['product_name']} | Stock: {current_stock} | Sold: {total_sold}")
         
         # Calculate daily sales velocity (average units sold per day)
         daily_velocity = total_sold / lookback_days if lookback_days > 0 else 0.0
@@ -45,10 +43,13 @@ def get_predictive_stock_alerts(conn, vendor_id, forecast_days=5, lookback_days=
             days_remaining = current_stock / daily_velocity
         else:
             days_remaining = 999.0  # Infinite if no recent sales
-            
-        print(f"DEBUG MATH: velocity={daily_velocity}, days_remaining={days_remaining}")
+
+        # Calculate stock remaining ratio
+        total_capacity = current_stock + total_sold
+        stock_ratio = (current_stock / total_capacity) if total_capacity > 0 else 1.0
+
         # Flag if stock will deplete within forecast window or if stock is already 0
-        if days_remaining <= forecast_days or current_stock == 0 or current_stock <= (total_sold * 0.2):
+        if days_remaining <= forecast_days or current_stock == 0 or stock_ratio <= 0.35:
             alerts.append({
                 'product_id': row['product_id'],
                 'name': row['product_name'],
