@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-This E-Commerce Web Application is designed to provide a seamless online shopping experience for customers, vendors, and administrators. It allows users to browse products, manage carts, place orders, and analyze sales, all within a secure, role-based system. Recently upgraded for cloud deployment, the project now features a lightweight predictive inventory engine and dynamic PDF reporting, demonstrating a robust backend built with Flask and PostgreSQL.
+This Institutional Marketplace Ecosystem is designed to help college students easily buy and sell used goods within their campus community. Moving beyond a basic storefront, it utilizes secure Role-Based Access Control (RBAC) to isolate workflows for buyers, student vendors, and administrators. Recently optimized for cloud deployment, the platform now features a custom-built predictive inventory engine and dynamic PDF reporting, showcasing a robust and scalable backend built purely with Flask and PostgreSQL.
 
 ## 🚀 Key Features
 
